@@ -1,6 +1,3 @@
-# This workflow will build a golang project
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-go
-
 name: Release
 
 on:
@@ -9,85 +6,95 @@ on:
       # Build on every tag in the form v1.2.3-something.4
       - "v*"
 
+env:
+  GO_VERSION: "1.27"
+
+# Read-only by default; only the release job gets write access.
+permissions:
+  contents: read
+
 jobs:
-  build-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v3
-
-      - name: Set up Go
-        uses: actions/setup-go@v4
-        with:
-          go-version: "1.27"
-
-      # There's no easy way around installing this fresh every time.
-      # With a build once per tag however it shouldn't be a major issue.
-      - name: Install go-licenses
-        run: go install github.com/google/go-licenses@v1.6.0
-
-      - name: Build release
-        run: pwsh ./release.ps1
-
-      - name: Test
-        run: go test -v ./...
-
-      - name: Release artifact
-        uses: actions/upload-artifact@v3
-        with:
-          name: TA-Patcher-Win
-          path: |
-            tapatcher.exe
-
-  build-linux:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v4
+        uses: actions/setup-go@v7
         with:
-          go-version: "1.27"
-
-      - name: Install go-licenses
-        run: go install github.com/google/go-licenses@v1.6.0
-
-      - name: Build release
-        run: pwsh ./release.ps1
+          go-version: ${{ env.GO_VERSION }}
 
       - name: Test
         run: go test -v ./...
 
-      - name: Release artifact
-        uses: actions/upload-artifact@v3
+      - name: Vet all targets
+        run: |
+          for goos in linux windows darwin; do
+            echo "go vet (GOOS=$goos)"
+            GOOS=$goos go vet ./...
+          done
+
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          # Windows and Linux keep their historical asset names so existing download links keep working.
+          - { goos: windows, goarch: amd64, asset: tapatcher.exe }
+          - { goos: linux, goarch: amd64, asset: tapatcher }
+          - { goos: darwin, goarch: amd64, asset: tapatcher-macos-amd64 }
+          - { goos: darwin, goarch: arm64, asset: tapatcher-macos-arm64 }
+    env:
+      GOOS: ${{ matrix.goos }}
+      GOARCH: ${{ matrix.goarch }}
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
         with:
-          name: TA-Patcher-Linux
-          path: |
-            tapatcher
+          go-version: ${{ env.GO_VERSION }}
+
+      # Regenerates the license report (via `go tool go-licenses`, pinned in go.mod) and builds for GOOS/GOARCH.
+      - name: Build release
+        run: pwsh ./release.ps1
+
+      - name: Rename binary
+        run: |
+          built=tapatcher
+          if [ "$GOOS" = "windows" ]; then built=tapatcher.exe; fi
+          if [ "$built" != "${{ matrix.asset }}" ]; then mv "$built" "${{ matrix.asset }}"; fi
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: tapatcher-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
 
   release:
     runs-on: ubuntu-latest
-    needs: [build-windows, build-linux]
+    needs: [test, build]
+    permissions:
+      contents: write # Needed by the built-in GITHUB_TOKEN to create the release and upload assets.
 
     steps:
-      - name: Collect Windows artifact
-        uses: actions/download-artifact@v3
+      - name: Collect artifacts
+        uses: actions/download-artifact@v8
         with:
-          name: TA-Patcher-Win
-
-      - name: Collect Linux artifact
-        uses: actions/download-artifact@v3
-        with:
-          name: TA-Patcher-Linux
+          pattern: tapatcher-*
+          path: dist
+          merge-multiple: true
 
       - name: Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           fail_on_unmatched_files: true
           prerelease: ${{ contains(github.ref, '-beta') }}
-          # Use a temporary personal access token.
-          # TODO: Replace with a better system if the repo is moved to the main org.
-          token: ${{ secrets.TEMP_ACCESS_TOKEN }}
           files: |
-            tapatcher.exe
-            tapatcher
+            dist/tapatcher.exe
+            dist/tapatcher
+            dist/tapatcher-macos-amd64
+            dist/tapatcher-macos-arm64
