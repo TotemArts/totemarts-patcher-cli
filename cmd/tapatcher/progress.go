@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/TotemArts/totemarts-patcher-cli/lib/patcher"
 	"github.com/cheggaaa/pb/v3"
-	"github.com/pminten/totemarts-patcher-cli/lib/patcher"
 )
 
 func byteStr(n int64) string {

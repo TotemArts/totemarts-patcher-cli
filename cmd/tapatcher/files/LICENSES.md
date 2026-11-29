@@ -191,11 +191,11 @@ SOFTWARE.
 
 ```
 
-## github.com/pminten/totemarts-patcher-cli
+## github.com/TotemArts/totemarts-patcher-cli
 
-* Name: github.com/pminten/totemarts-patcher-cli
+* Name: github.com/TotemArts/totemarts-patcher-cli
 * Version: Unknown
-* License: [MIT](https://github.com/pminten/totemarts-patcher-cli/blob/HEAD/LICENSE)
+* License: [MIT](https://github.com/TotemArts/totemarts-patcher-cli/blob/HEAD/LICENSE)
 
 ```
 MIT License

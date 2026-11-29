@@ -1,4 +1,4 @@
-module github.com/pminten/totemarts-patcher-cli
+module github.com/TotemArts/totemarts-patcher-cli
 
 go 1.21
 

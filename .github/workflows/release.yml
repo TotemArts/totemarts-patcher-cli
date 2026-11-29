@@ -18,7 +18,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v4
         with:
-          go-version: "1.21"
+          go-version: "1.27"
 
       # There's no easy way around installing this fresh every time.
       # With a build once per tag however it shouldn't be a major issue.

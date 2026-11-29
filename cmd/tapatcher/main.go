@@ -13,8 +13,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/TotemArts/totemarts-patcher-cli/lib/patcher"
 	"github.com/alecthomas/kong"
-	"github.com/pminten/totemarts-patcher-cli/lib/patcher"
 )
 
 // Current version number. Gets injected via Github action.
