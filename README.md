@@ -1,6 +1,6 @@
 # TotemArts CLI patcher
 
-This is a patcher for TotemArts games that runs in the CLI.
+This is a patcher for TotemArts games that runs in the CLI based on the original from [pminten/totemarts-patcher-cli](https://github.com/pminten/totemarts-patcher-cli).
 
 ## Basic usage
 
