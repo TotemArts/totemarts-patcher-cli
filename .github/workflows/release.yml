@@ -15,24 +15,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: ${{ env.GO_VERSION }}
-
-      - name: Test
-        run: go test -v ./...
-
-      - name: Vet all targets
-        run: |
-          for goos in linux windows darwin; do
-            echo "go vet (GOOS=$goos)"
-            GOOS=$goos go vet ./...
-          done
+    uses: ./.github/workflows/ci.yml
 
   build:
     runs-on: ubuntu-latest
