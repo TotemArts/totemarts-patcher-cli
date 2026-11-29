@@ -33,9 +33,9 @@ type PatcherConfig struct {
 	// Configuration of the download system.
 	DownloadConfig DownloadConfig
 
-	// Where to find the xdelta binary. If just a basename without directory
-	// will look in PATH and also in the current directory.
-	XDeltaBinPath string
+	// If set, patches are applied by running this xdelta3 binary instead of the built-in decoder.
+	// If it's just a basename without directory it's looked up in PATH.
+	LegacyXDeltaBinPath string
 
 	// A function that gets called every few seconds with the current progress
 	// until the context passed to RunPatcher is canceled.
@@ -186,7 +186,7 @@ func runPatchPhase(
 	toDelete []string,
 	manifest *Manifest,
 	installDir string,
-	xdelta *XDelta,
+	applier PatchApplier,
 	progress *ProgressTracker,
 	numWorkers int,
 ) error {
@@ -202,9 +202,9 @@ func runPatchPhase(
 			defer progress.PhaseItemDone(PhaseApply, retErr)
 			if ui.IsDelta {
 				oldPath := filepath.Join(installDir, ui.FilePath)
-				return xdelta.ApplyPatch(ctx, &oldPath, patchPath, newPath, ui.Checksum, ui.Size)
+				return applier.ApplyPatch(ctx, &oldPath, patchPath, newPath, ui.Checksum, ui.Size)
 			} else {
-				return xdelta.ApplyPatch(ctx, nil, patchPath, newPath, ui.Checksum, ui.Size)
+				return applier.ApplyPatch(ctx, nil, patchPath, newPath, ui.Checksum, ui.Size)
 			}
 		},
 		toUpdate,
@@ -231,7 +231,7 @@ func runPatchPhase(
 			return fmt.Errorf("failed to get basic metadata of '%s': %w", realPath, err)
 		}
 
-		// File hash is checked during xdelta operations, so it should be safe to add this to the manifest.
+		// File hash is checked while applying the patch, so it should be safe to add this to the manifest.
 		manifest.Add(ui.FilePath, fileInfo.ModTime(), ui.Checksum)
 	}
 
@@ -251,9 +251,14 @@ func runPatchPhase(
 }
 
 func RunPatcher(ctx context.Context, instructions []Instruction, config PatcherConfig) error {
-	xdelta, err := NewXDelta(config.XDeltaBinPath)
-	if err != nil {
-		return err
+	var applier PatchApplier = NativeXDelta{}
+	if config.LegacyXDeltaBinPath != "" {
+		external, err := NewExternalXDelta(config.LegacyXDeltaBinPath)
+		if err != nil {
+			return err
+		}
+		log.Printf("Applying patches with external xdelta binary '%s'.", external.binPath)
+		applier = external
 	}
 
 	manifest, err := ReadManifest(config.InstallDir, config.Product)
@@ -333,7 +338,7 @@ func RunPatcher(ctx context.Context, instructions []Instruction, config PatcherC
 		actions.ToDelete,
 		manifest,
 		config.InstallDir,
-		xdelta,
+		applier,
 		progress,
 		config.ApplyWorkers,
 	)

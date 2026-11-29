@@ -1,12 +1,14 @@
 module github.com/TotemArts/totemarts-patcher-cli
 
-go 1.21
+go 1.26.0
 
 require (
 	github.com/alecthomas/kong v0.8.1
 	github.com/cheggaaa/pb/v3 v3.1.4
 	github.com/stretchr/testify v1.8.4
-	golang.org/x/sync v0.5.0
+	github.com/ulikunitz/xz v0.5.18
+	golang.org/x/exp v0.0.0-20261128033645-f63ec7c7eed0
+	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.15.0
 )
 
