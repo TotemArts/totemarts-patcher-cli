@@ -1,0 +1,2 @@
+# Test fixtures are compared byte for byte, keep git from converting line endings.
+**/testdata/** -text

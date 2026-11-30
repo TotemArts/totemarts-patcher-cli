@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Patches are applied by a built-in xdelta3 decoder instead of running an external xdelta3 binary.
+  The old behaviour is available with `--legacy-xdelta`, `-X`/`--xdelta` is only used together with it.
+- Applying a patch fails early if the output grows past the expected file size.
+- Requires Go 1.26 to build.
+
 ## [1.0.0] - 2023-12-28
 
 Bumping to proper release version.

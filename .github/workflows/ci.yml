@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Cancel superseded runs when a PR or branch gets new commits.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+
+      - name: Install xdelta3
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xdelta3
+          xdelta3 -V 2>&1 | head -n 1
+          # The tests encode with -S lzma; fail clearly here if this build lacks LZMA support.
+          tmp=$(mktemp -d)
+          head -c 65536 /dev/urandom > "$tmp/old"
+          { cat "$tmp/old"; echo changed; } > "$tmp/new"
+          xdelta3 -e -S lzma -s "$tmp/old" "$tmp/new" "$tmp/patch"
+          xdelta3 -d -s "$tmp/old" "$tmp/patch" "$tmp/out"
+          cmp "$tmp/new" "$tmp/out"
+
+      - name: Test
+        run: go test -v ./...
+
+      # Tests only execute on Linux, so at least type-check the OS-specific code for every target.
+      - name: Vet all targets
+        run: |
+          for goos in linux windows darwin; do
+            echo "go vet (GOOS=$goos)"
+            GOOS=$goos go vet ./...
+          done
+
+      # Release builds cross-compile from Linux without cgo; make sure that keeps working.
+      - name: Cross-compile
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          for target in windows/amd64 linux/amd64 darwin/amd64 darwin/arm64; do
+            echo "go build ($target)"
+            GOOS=${target%/*} GOARCH=${target#*/} go build -o /dev/null ./cmd/tapatcher
+          done
