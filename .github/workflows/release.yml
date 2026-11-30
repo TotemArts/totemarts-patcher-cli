@@ -22,11 +22,10 @@ jobs:
     strategy:
       matrix:
         include:
-          # Windows and Linux keep their historical asset names so existing download links keep working.
-          - { goos: windows, goarch: amd64, asset: tapatcher.exe }
-          - { goos: linux, goarch: amd64, asset: tapatcher }
-          - { goos: darwin, goarch: amd64, asset: tapatcher-macos-amd64 }
-          - { goos: darwin, goarch: arm64, asset: tapatcher-macos-arm64 }
+          - { goos: windows, goarch: amd64, os: windows }
+          - { goos: linux, goarch: amd64, os: linux }
+          - { goos: darwin, goarch: amd64, os: macos }
+          - { goos: darwin, goarch: arm64, os: macos }
     env:
       GOOS: ${{ matrix.goos }}
       GOARCH: ${{ matrix.goarch }}
@@ -44,16 +43,19 @@ jobs:
         run: pwsh ./release.ps1
 
       - name: Rename binary
+        id: rename
         run: |
-          built=tapatcher
-          if [ "$GOOS" = "windows" ]; then built=tapatcher.exe; fi
-          if [ "$built" != "${{ matrix.asset }}" ]; then mv "$built" "${{ matrix.asset }}"; fi
+          ext=""
+          if [ "$GOOS" = "windows" ]; then ext=".exe"; fi
+          asset="tapatcher-${{ matrix.os }}-${GOARCH}${ext}"
+          mv "tapatcher${ext}" "$asset"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: tapatcher-${{ matrix.goos }}-${{ matrix.goarch }}
-          path: ${{ matrix.asset }}
+          path: ${{ steps.rename.outputs.asset }}
           if-no-files-found: error
 
   release:
@@ -70,6 +72,12 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Generate checksums
+        working-directory: dist
+        run: |
+          sha256sum tapatcher-* > CHECKSUMS
+          cat CHECKSUMS
+
       - name: Release
         uses: softprops/action-gh-release@v3
         with:
@@ -77,7 +85,8 @@ jobs:
           fail_on_unmatched_files: true
           prerelease: ${{ contains(github.ref, '-beta') }}
           files: |
-            dist/tapatcher.exe
-            dist/tapatcher
+            dist/tapatcher-windows-amd64.exe
+            dist/tapatcher-linux-amd64
             dist/tapatcher-macos-amd64
             dist/tapatcher-macos-arm64
+            dist/CHECKSUMS
