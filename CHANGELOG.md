@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- On Linux and macOS, installed executables (`.exe`, `.sh`) are marked executable,
+  including ones installed by older versions.
+
 ### Changed
 
 - Patches are applied by a built-in xdelta3 decoder instead of running an external xdelta3 binary.

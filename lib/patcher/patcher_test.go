@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -158,6 +159,9 @@ func testRunPatcherEndToEnd(t *testing.T, legacyXDelta string) {
 		updated(`Game\modified.txt`),
 		// Removed in the new version: gets deleted.
 		{Path: `Game\obsolete.txt`, OldHash: oldHash},
+		// Executables get marked executable, whether newly installed or already up to date.
+		updated(`Game\Binaries\Game.exe`),
+		updated(`Game\Binaries\Current.exe`),
 	})
 	require.NoError(t, err)
 
@@ -167,6 +171,7 @@ func testRunPatcherEndToEnd(t *testing.T, legacyXDelta string) {
 	writeFile(t, filepath.Join(game, "current.txt"), newData)
 	writeFile(t, filepath.Join(game, "modified.txt"), append([]byte("local edit\n"), oldData...))
 	writeFile(t, filepath.Join(game, "obsolete.txt"), oldData)
+	writeFile(t, filepath.Join(game, "Binaries", "Current.exe"), newData)
 
 	require.NoError(t, runTestPatcher(t, installDir, server.URL+"/", instructionsJson, legacyXDelta))
 
@@ -179,10 +184,20 @@ func testRunPatcherEndToEnd(t *testing.T, legacyXDelta string) {
 	}
 	require.NoFileExists(t, filepath.Join(game, "obsolete.txt"))
 	require.NoDirExists(t, filepath.Join(installDir, "patch"))
+	if runtime.GOOS != "windows" {
+		for _, name := range []string{"Game.exe", "Current.exe"} {
+			info, err := os.Stat(filepath.Join(game, "Binaries", name))
+			require.NoError(t, err)
+			require.NotZero(t, info.Mode().Perm()&0100, "%s should be executable", name)
+		}
+		info, err := os.Stat(filepath.Join(game, "current.txt"))
+		require.NoError(t, err)
+		require.Zero(t, info.Mode().Perm()&0111, "current.txt should not be executable")
+	}
 
 	manifest, err := ReadManifest(installDir, "test_product")
 	require.NoError(t, err)
-	for _, name := range []string{"delta.txt", filepath.Join("Sub", "new.txt"), "current.txt", "modified.txt"} {
+	for _, name := range []string{"delta.txt", filepath.Join("Sub", "new.txt"), "current.txt", "modified.txt", filepath.Join("Binaries", "Game.exe"), filepath.Join("Binaries", "Current.exe")} {
 		path := filepath.Join("Game", name)
 		info, err := os.Stat(filepath.Join(installDir, path))
 		require.NoError(t, err)

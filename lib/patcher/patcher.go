@@ -346,6 +346,20 @@ func RunPatcher(ctx context.Context, instructions []Instruction, config PatcherC
 		return err
 	}
 
+	// Done for every installed file, not just patched ones, so installs from older versions get fixed too.
+	// Changing permissions doesn't change the modification time, so the manifest stays valid.
+	for _, instr := range instructions {
+		if instr.NewHash == nil || !IsExecutableName(instr.Path) {
+			continue
+		}
+
+		realPath := filepath.Join(config.InstallDir, instr.Path)
+		LogVerbose(ctx, "Ensuring '%s' is executable.", realPath)
+		if err := EnsureExecutable(realPath); err != nil {
+			return err
+		}
+	}
+
 	log.Printf("Operation successful, removing directory with downloaded patches '%s'.", patchDir)
 	if err := os.RemoveAll(patchDir); err != nil {
 		return fmt.Errorf("failed to remove patch dir '%s': %w", patchDir, err)
