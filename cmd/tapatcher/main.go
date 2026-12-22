@@ -24,7 +24,8 @@ type CommonUpdateOpts struct {
 	VerifyWorkers   int    `name:"verify-workers" default:"4" help:"Number of concurrent file verifications."`
 	DownloadWorkers int    `name:"download-workers" default:"4" help:"Number of concurrent patch downloads."`
 	ApplyWorkers    int    `name:"apply-workers" default:"4" help:"Number of concurrent patching processes."`
-	XDeltaPath      string `name:"xdelta" short:"X" default:"xdelta3" help:"Path to xdelta3 binary. If no directory name will also look for this in PATH."`
+	LegacyXDelta    bool   `name:"legacy-xdelta" help:"Apply patches by running an external xdelta3 binary instead of the built-in decoder."`
+	XDeltaPath      string `name:"xdelta" short:"X" placeholder:"PATH" help:"Path to xdelta3 binary for --legacy-xdelta (default: xdelta3). If no directory name will also look for this in PATH."`
 
 	DownloadMaxAttempts     int           `name:"download-max-attempts" default:"5" help:"How many times to try to download a file."`
 	DownloadBaseDelay       time.Duration `name:"download-base-delay" default:"1s" help:"How many seconds to wait between download retries at first."`
@@ -76,6 +77,7 @@ func update() {
 		VerifyWorkers:   CLI.Update.VerifyWorkers,
 		DownloadWorkers: CLI.Update.DownloadWorkers,
 		ApplyWorkers:    CLI.Update.ApplyWorkers,
+		LegacyXDelta:    CLI.Update.LegacyXDelta,
 		XDeltaPath:      CLI.Update.XDeltaPath,
 
 		DownloadMaxAttempts:     CLI.Update.DownloadMaxAttempts,
@@ -119,6 +121,7 @@ func updateFromInstructions() {
 		VerifyWorkers:   CLI.UpdateFromInstructions.VerifyWorkers,
 		DownloadWorkers: CLI.UpdateFromInstructions.DownloadWorkers,
 		ApplyWorkers:    CLI.UpdateFromInstructions.ApplyWorkers,
+		LegacyXDelta:    CLI.UpdateFromInstructions.LegacyXDelta,
 		XDeltaPath:      CLI.UpdateFromInstructions.XDeltaPath,
 
 		DownloadMaxAttempts:     CLI.UpdateFromInstructions.DownloadMaxAttempts,
@@ -192,6 +195,16 @@ func doUpdate(
 ) {
 	ctx := patcher.SetVerbose(context.Background(), commonOpts.Verbose)
 
+	legacyXDeltaPath := ""
+	if commonOpts.LegacyXDelta {
+		legacyXDeltaPath = commonOpts.XDeltaPath
+		if legacyXDeltaPath == "" {
+			legacyXDeltaPath = "xdelta3"
+		}
+	} else if commonOpts.XDeltaPath != "" {
+		log.Printf("Ignoring --xdelta '%s', it's only used with --legacy-xdelta.", commonOpts.XDeltaPath)
+	}
+
 	absInstallDir, err := filepath.Abs(installDir)
 	if err != nil {
 		log.Fatalf("install-dir is not a valid directory name: %s", err)
@@ -215,13 +228,13 @@ func doUpdate(
 	}
 
 	config := patcher.PatcherConfig{
-		BaseUrl:         baseUrl,
-		InstallDir:      absInstallDir,
-		Product:         product,
-		VerifyWorkers:   commonOpts.VerifyWorkers,
-		DownloadWorkers: commonOpts.DownloadWorkers,
-		ApplyWorkers:    commonOpts.ApplyWorkers,
-		XDeltaBinPath:   commonOpts.XDeltaPath,
+		BaseUrl:             baseUrl,
+		InstallDir:          absInstallDir,
+		Product:             product,
+		VerifyWorkers:       commonOpts.VerifyWorkers,
+		DownloadWorkers:     commonOpts.DownloadWorkers,
+		ApplyWorkers:        commonOpts.ApplyWorkers,
+		LegacyXDeltaBinPath: legacyXDeltaPath,
 		DownloadConfig: patcher.DownloadConfig{
 			MaxAttempts:              commonOpts.DownloadMaxAttempts,
 			RetryBaseDelay:           commonOpts.DownloadBaseDelay,

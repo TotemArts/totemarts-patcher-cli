@@ -1,6 +1,3 @@
-# This workflow will build a golang project
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-go
-
 name: Release
 
 on:
@@ -9,85 +6,87 @@ on:
       # Build on every tag in the form v1.2.3-something.4
       - "v*"
 
+env:
+  GO_VERSION: "1.27"
+
+# Read-only by default; only the release job gets write access.
+permissions:
+  contents: read
+
 jobs:
-  build-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v3
+  test:
+    uses: ./.github/workflows/ci.yml
 
-      - name: Set up Go
-        uses: actions/setup-go@v4
-        with:
-          go-version: "1.27"
-
-      # There's no easy way around installing this fresh every time.
-      # With a build once per tag however it shouldn't be a major issue.
-      - name: Install go-licenses
-        run: go install github.com/google/go-licenses@v1.6.0
-
-      - name: Build release
-        run: pwsh ./release.ps1
-
-      - name: Test
-        run: go test -v ./...
-
-      - name: Release artifact
-        uses: actions/upload-artifact@v3
-        with:
-          name: TA-Patcher-Win
-          path: |
-            tapatcher.exe
-
-  build-linux:
+  build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { goos: windows, goarch: amd64, os: windows }
+          - { goos: linux, goarch: amd64, os: linux }
+          - { goos: darwin, goarch: amd64, os: macos }
+          - { goos: darwin, goarch: arm64, os: macos }
+    env:
+      GOOS: ${{ matrix.goos }}
+      GOARCH: ${{ matrix.goarch }}
+      CGO_ENABLED: "0"
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v4
+        uses: actions/setup-go@v7
         with:
-          go-version: "1.21"
+          go-version: ${{ env.GO_VERSION }}
 
-      - name: Install go-licenses
-        run: go install github.com/google/go-licenses@v1.6.0
-
+      # Regenerates the license report (via `go tool go-licenses`, pinned in go.mod) and builds for GOOS/GOARCH.
       - name: Build release
         run: pwsh ./release.ps1
 
-      - name: Test
-        run: go test -v ./...
+      - name: Rename binary
+        id: rename
+        run: |
+          ext=""
+          if [ "$GOOS" = "windows" ]; then ext=".exe"; fi
+          asset="tapatcher-${{ matrix.os }}-${GOARCH}${ext}"
+          mv "tapatcher${ext}" "$asset"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
 
-      - name: Release artifact
-        uses: actions/upload-artifact@v3
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
         with:
-          name: TA-Patcher-Linux
-          path: |
-            tapatcher
+          name: tapatcher-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: ${{ steps.rename.outputs.asset }}
+          if-no-files-found: error
 
   release:
     runs-on: ubuntu-latest
-    needs: [build-windows, build-linux]
+    needs: [test, build]
+    permissions:
+      contents: write # Needed by the built-in GITHUB_TOKEN to create the release and upload assets.
 
     steps:
-      - name: Collect Windows artifact
-        uses: actions/download-artifact@v3
+      - name: Collect artifacts
+        uses: actions/download-artifact@v8
         with:
-          name: TA-Patcher-Win
+          pattern: tapatcher-*
+          path: dist
+          merge-multiple: true
 
-      - name: Collect Linux artifact
-        uses: actions/download-artifact@v3
-        with:
-          name: TA-Patcher-Linux
+      - name: Generate checksums
+        working-directory: dist
+        run: |
+          sha256sum tapatcher-* > CHECKSUMS
+          cat CHECKSUMS
 
       - name: Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           fail_on_unmatched_files: true
           prerelease: ${{ contains(github.ref, '-beta') }}
-          # Use a temporary personal access token.
-          # TODO: Replace with a better system if the repo is moved to the main org.
-          token: ${{ secrets.TEMP_ACCESS_TOKEN }}
           files: |
-            tapatcher.exe
-            tapatcher
+            dist/tapatcher-windows-amd64.exe
+            dist/tapatcher-linux-amd64
+            dist/tapatcher-macos-amd64
+            dist/tapatcher-macos-arm64
+            dist/CHECKSUMS

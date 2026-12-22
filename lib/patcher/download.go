@@ -279,6 +279,7 @@ func (d *Downloader) doDownloadFile(
 	}
 
 	requestCtx, cancelRequestCtx := context.WithCancelCause(ctx)
+	defer cancelRequestCtx(nil)
 
 	// This is for canceling the Do part, i.e. sending the request and reading the response headers
 	// (and a small bit of the response). It is similar to http.Client.Timeout but that doesn't work well
@@ -302,6 +303,7 @@ func (d *Downloader) doDownloadFile(
 	}
 
 	resp, err := http.DefaultClient.Do(req)
+	close(doDoneChan) // Stop the request timeout goroutine whether or not Do succeeded.
 	if err != nil {
 		// Higher levels of the code treat a cancellation error as normal, figuring someone might
 		// have pressed interrupt or something. By detecting this and explicitly setting the error
@@ -312,7 +314,6 @@ func (d *Downloader) doDownloadFile(
 		}
 		return offset, fmt.Errorf("failed to request%s download of '%s': %w", possComplete, downloadUrl, err)
 	}
-	close(doDoneChan)
 	defer resp.Body.Close()
 
 	if offset > 0 {

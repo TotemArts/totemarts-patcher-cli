@@ -4,18 +4,20 @@ This is a patcher for TotemArts games that runs in the CLI based on the original
 
 ## Basic usage
 
-First download an xdelta binary from somewhere like `https://github.com/jmacd/xdelta-gpl/releases/tag/v3.0.11`
-
-On Linux (untested) just install it from the package manager.
-
 Build the patcher with `go build ./cmd/tapatcher`
 
-Run it with `tapatcher.exe update <game_tag> <install_dir> -X <xdelta_path> -L <log_path>`
+Run it with `tapatcher.exe update <game_tag> <install_dir> -L <log_path>`
 where game_tag is the tag of the game you want to install in the products.json, install_dir is where you want
-to install the game, xdelta_path is the location of xdelta (if 'xdelta3' is in the PATH you can omit this)
-and log_file is where you want to store logs (default fancy mode doesn't print logs).
+to install the game and log_file is where you want to store logs (default fancy mode doesn't print logs).
 
-E.g. `.\tapatcher.exe update renegade_x renx -X .\xdelta3-3.1.0-x86_64.exe -L tapatcher.log`
+E.g. `.\tapatcher.exe update renegade_x renx -L tapatcher.log`
+
+No external xdelta3 binary is needed, patches are applied by a built-in decoder (`lib/vcdiff`). If that
+ever causes problems, `--legacy-xdelta` applies patches by running an xdelta3 binary instead, like older versions
+did. Get one from somewhere like `https://github.com/jmacd/xdelta-gpl/releases/tag/v3.0.11` (or the package
+manager on Linux) and point to it with `-X <xdelta_path>` (if 'xdelta3' is in the PATH you can omit this).
+
+E.g. `.\tapatcher.exe update renegade_x renx --legacy-xdelta -X .\xdelta3-3.1.0-x86_64.exe -L tapatcher.log`
 
 An alternative products URL (e.g. for Firestorm) can be specified with `-U <products_url>` (e.g.
 `-U https://launcher.totemarts.services/products.json`)
