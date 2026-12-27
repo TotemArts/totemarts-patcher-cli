@@ -4,7 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased]
+## [1.2.0] - Unreleased
+
+### Added
+
+- On Windows, `grant-access` asks for administrator permission to give the user write access to
+  a game folder. The launcher uses it to install games in places such as Program Files.
+- The Windows executable has an icon, version details and a manifest that makes it run as a normal user.
+
+### Fixed
+
+- Releases report their own version. 1.1.0 called itself 1.0.0.
+
+## [1.1.0] - 2026-12-22
 
 ### Added
 

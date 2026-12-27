@@ -38,9 +38,10 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
 
-      # Regenerates the license report (via `go tool go-licenses`, pinned in go.mod) and builds for GOOS/GOARCH.
+      # Regenerates the license report and Windows resources (with tools pinned in go.mod) and builds for
+      # GOOS/GOARCH. The version comes from the tag, so betas report theirs too.
       - name: Build release
-        run: pwsh ./release.ps1
+        run: pwsh ./release.ps1 -Version "${GITHUB_REF_NAME#v}"
 
       - name: Rename binary
         id: rename

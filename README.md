@@ -68,8 +68,18 @@ on the server containing the instructions.json file, the patcher needs to know t
 located in `<base_url>/full` and `<base_url>/delta` on the server. The contents of instructions.json should be
 passed on stdin or by passing `-I <path_to_instructions_file>`.
 
+## Grant-access subcommand
+
+On Windows, `tapatcher.exe grant-access <folder>` asks for administrator permission, creates the folder and gives
+the current user write access to it. The launcher uses it to install games in places like Program Files, after which
+the patcher can run without those rights. It refuses folders that hold anything other than a game. Exit codes are
+Windows error codes, 1223 means the user declined.
+
 ## Development notes
 
 During development replace `tapatcher.exe` with `go run ./cmd/tapatcher.exe` (from the root of the repo).
 
 Before releasing run release.ps1 to update the licenses docs (used in the `about` subcommand).
+
+The Windows icon, version details and manifest are defined in `misc/winres`. Only `release.ps1` includes them, a
+plain `go build` doesn't.
