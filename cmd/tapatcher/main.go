@@ -64,6 +64,7 @@ var CLI struct {
 	} `cmd:"" help:"Show license info."`
 	Version struct {
 	} `cmd:"" help:"Show version of patcher."`
+	PlatformCommands
 }
 
 func update() {
@@ -277,6 +278,8 @@ func main() {
 	case "version":
 		printVersion()
 	default:
-		kongCtx.Fatalf("Unknown command %s", kongCtx.Command())
+		if !runPlatformCommand(kongCtx.Command()) {
+			kongCtx.Fatalf("Unknown command %s", kongCtx.Command())
+		}
 	}
 }
